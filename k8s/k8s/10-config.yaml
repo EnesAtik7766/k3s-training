@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web-config
+  namespace: training
+data:
+  index.html: |
+    <h1>k3s training</h1>
+    <p>Merhaba, bu sayfa ConfigMap'ten geliyor.</p>
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: web-secret
+  namespace: training
+type: Opaque
+stringData:
+  API_KEY: "ornek-gizli-deger"
