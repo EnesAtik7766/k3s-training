@@ -1,24 +1,9 @@
 # GCP + k3s Ağ Laboratuvarı
 
-Bu repo, GCP üzerinde kurduğum k3s kümesinin ağ katmanlarını **yaparak ve gözleyerek** incelediğim laboratuvarın notlarını içerir. Her bölümde komut, gerçek çıktı ve "gördüğüm" cümlesi var.
+Bu repo, GCP üzerinde kurduğum k3s kümesinin ağ katmanlarını **yaparak ve gözleyerek** incelediğim laboratuvarın notlarını içerir. Her bölümde komut, gerçek çıktılar bulunmaktadır.
 
 **Ortam:** GCP `europe-west4-a`, `k3s-vpc` (10.10.0.0/24), 3 VM (`k3s-server` 10.10.0.10, `k3s-agent-1` 10.10.0.11, `k3s-agent-2` 10.10.0.12), k3s v1.37.2+k3s1, flannel (VXLAN), Traefik.
 **Adres planı:** Pod CIDR `10.42.0.0/16` (node başına bir /24), Service CIDR `10.43.0.0/16`.
-
-## Durum özeti
-
-| Madde | Durum |
-|---|---|
-| tcpdump 8472/udp, Pod IP → Node IP | Yapıldı (bölüm 1) |
-| iptables: KUBE-SERVICES → KUBE-SVC → KUBE-SEP (ClusterIP + NodePort) | Yapıldı (bölüm 2) |
-| DNS: `resolv.conf`, `svc`, `svc.ns`, FQDN | Yapıldı (bölüm 3) |
-| Default-deny NetworkPolicy ve geçen/geçmeyen trafik testi | Yapıldı (bölüm 4) |
-| İkinci subnet + external IP'siz VM + IAP SSH + Cloud NAT | Yapıldı (bölüm 5, Case 2 ve Case 1 içinde) |
-| Firewall soruları | Yanıtlandı (bölüm 6) |
-| Case 1: internetten erişilebilir güvenli servis | Yapıldı (bölüm 7) |
-| Case 2: katmanlı VM ortamı (prod-vpc) | Yapıldı, tek eksik log ekran görüntüsü (bölüm 8) |
-
-**İçindekiler:** 1 Flannel/tcpdump, 2 Service zinciri, 3 DNS, 4 NetworkPolicy, 5 IAP + NAT, 6 Firewall soruları, 7 Case 1, 8 Case 2, 9 Temizlik.
 
 ---
 
@@ -581,43 +566,3 @@ flowchart LR
 **DNS:** Peering iç isim çözümünü otomatik paylaşmaz. Private zone iki VPC'ye de bağlanır ya da DNS peering zone kullanılır.
 
 ---
-
-## 9. Temizlik ve maliyet (LB ve NAT ücretli)
-
-**Son tarih: 2026-12-14.** Toplantıda gösterildikten sonra silinecek.
-
-### Case 1
-
-```bash
-gcloud compute forwarding-rules delete k3s-fr --global --quiet
-gcloud compute target-https-proxies delete k3s-proxy --quiet
-gcloud compute url-maps delete k3s-map --quiet
-gcloud compute backend-services delete k3s-backend --global --quiet
-gcloud compute health-checks delete k3s-hc --quiet
-gcloud compute ssl-certificates delete k3s-cert --global --quiet
-gcloud compute addresses delete k3s-lb-ip --global --quiet
-gcloud compute instance-groups unmanaged delete k3s-ig --zone=europe-west4-a --quiet
-gcloud compute routers nats delete k3s-nat --router=k3s-router --region=europe-west4 --quiet
-gcloud compute routers delete k3s-router --region=europe-west4 --quiet
-gcloud storage rm -r gs://project-e405de06-5d16-4631-864-k3s-snapshots
-```
-
-### Case 2
-
-```bash
-gcloud compute forwarding-rules delete dmz-fr --global --quiet
-gcloud compute target-https-proxies delete dmz-proxy --quiet
-gcloud compute url-maps delete dmz-map --quiet
-gcloud compute backend-services delete dmz-backend --global --quiet
-gcloud compute health-checks delete dmz-hc --quiet
-gcloud compute ssl-certificates delete lb-managed lb-selfsigned --global --quiet
-gcloud compute addresses delete dmz-ip --global --quiet
-gcloud compute instance-groups unmanaged delete dmz-ig --zone=europe-west4-a --quiet
-gcloud compute routers nats delete prod-nat --router=prod-router --region=europe-west4 --quiet
-gcloud compute routers delete prod-router --region=europe-west4 --quiet
-gcloud compute instances delete nginx app postgres bastion --zone=europe-west4-a --quiet
-gcloud dns record-sets delete db.internal. --zone=internal-zone --type=A
-gcloud dns managed-zones delete internal-zone
-```
-
-Lab VM'leri (3 x e2-medium) kullanılmadığında `gcloud compute instances stop` ile durdurulabilir (disk ücreti kalır). Kontrol: `gcloud compute addresses list` (kullanılmayan adres kalmamalı) ve Billing > Overview.
